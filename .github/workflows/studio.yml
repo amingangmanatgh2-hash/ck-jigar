@@ -101,7 +101,6 @@ jobs:
     timeout-minutes: 25
     needs: [check, integration]
     if: github.ref == 'refs/heads/Main' || startsWith(github.ref, 'refs/heads/arena/')
-    environment: production
     env:
       DEPLOY_ENV: ${{ secrets.DEPLOY_ENV }}
     steps:
