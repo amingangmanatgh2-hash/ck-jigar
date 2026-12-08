@@ -107,15 +107,31 @@ jobs:
     env:
       DEPLOY_ENV: ${{ secrets.DEPLOY_ENV }}
     steps:
+      - name: The job is alive
+        run: |
+          echo "::notice title=deploy::the job started on $(node -v) / npm $(npm -v) in $(pwd)"
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
-      - run: npm ci
+      - name: Install
+        run: |
+          if ! npm ci --no-audit --no-fund 2>&1 | tail -20; then
+            echo "::error title=npm ci::the install failed"
+            exit 1
+          fi
+          echo "::notice title=npm ci::dependencies installed"
       - name: Deploy
         id: deploy
-        run: node scripts/deploy-studio.mjs
+        run: |
+          set -o pipefail
+          if ! node scripts/deploy-studio.mjs 2>&1 | tee /tmp/deploy.log; then
+            tail_out=$(tail -c 1200 /tmp/deploy.log | tr '\n' ' ')
+            echo "::error title=Deploy::$tail_out"
+            exit 1
+          fi
+          echo "::notice title=Deploy::the Worker was published"
       - name: Where it lives
         id: where
         run: |
@@ -131,7 +147,7 @@ jobs:
           echo "checking $URL"
           code=$(curl -sS -o /tmp/health.json -w '%{http_code}' "$URL/healthz")
           echo "healthz → $code"; cat /tmp/health.json; echo
-          [ "$code" = "200" ] || { echo "::error title=Health::the Worker is not healthy"; exit 1; }
+          [ "$code" = "200" ] || { echo "::error title=Health::the Worker answered $code"; exit 1; }
           grep -q '"ok":true' /tmp/health.json || { echo "::error title=Health::healthz reported a problem"; exit 1; }
           curl -sS "$URL/api/auth/status" | tee /tmp/status.json; echo
           grep -q 'needsSetup' /tmp/status.json || { echo "::error title=API::/api/auth/status did not answer"; exit 1; }
@@ -139,4 +155,4 @@ jobs:
           echo "GET / → $page"
           [ "$page" = "200" ] || { echo "::error title=UI::the UI did not load"; exit 1; }
           grep -q "AMIN CONFIG STUDIO" /tmp/page.html || { echo "::error title=UI::the page is not the studio"; exit 1; }
-          echo "### Live: $URL" >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=Live::health, status and the page all answered at $URL"
