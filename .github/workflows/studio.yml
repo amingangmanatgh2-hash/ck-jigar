@@ -1,0 +1,124 @@
+# AMIN CONFIG STUDIO — typecheck, unit tests, a real integration run, then deploy.
+#
+# The integration job starts `wrangler dev` with a local D1, applies the migrations and runs
+# studio/scripts/smoke.mjs against it, so the routes are proven before anything is published.
+# The deploy job publishes the Worker `amin-config-studio`, which is a separate Worker from the
+# Zeus panel — the panel keeps its own name, database and bucket and is never touched here.
+name: Studio
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [Main, 'arena/**']
+    paths:
+      - 'studio/**'
+      - 'scripts/deploy-studio.mjs'
+      - 'deploy/STUDIO_REQUEST'
+      - '.github/workflows/studio.yml'
+
+concurrency:
+  group: studio-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Types, unit tests, bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Typecheck (API + UI)
+        run: npm run studio:typecheck
+      - name: Unit tests
+        run: npm run studio:test
+      - name: Build the UI
+        run: npm run studio:build
+      - name: The Worker bundles for Cloudflare
+        run: npx wrangler deploy --dry-run --outdir /tmp/studio-dry --config wrangler.jsonc
+        working-directory: studio
+
+  integration:
+    name: Integration (local Worker + D1 + smoke test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: check
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Migrate the local database
+        run: npx wrangler d1 migrations apply amin-studio-db --local --config wrangler.jsonc
+        working-directory: studio
+      - name: Build the UI (the Worker serves it from the assets binding)
+        run: npm run studio:build
+      - name: Start the Worker
+        run: |
+          cd studio
+          nohup npx wrangler dev --config wrangler.jsonc --port 8787 --ip 127.0.0.1 --local > /tmp/wrangler-dev.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8787/healthz > /dev/null 2>&1; then echo "worker is up after ${attempt}s"; exit 0; fi
+            sleep 1
+          done
+          echo "::error title=Worker::wrangler dev never answered"
+          tail -60 /tmp/wrangler-dev.log
+          exit 1
+      - name: Smoke test every route
+        run: node studio/scripts/smoke.mjs
+      - name: Show the Worker log on failure
+        if: failure()
+        run: tail -80 /tmp/wrangler-dev.log || true
+
+  deploy:
+    name: Deploy to Cloudflare
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs: [check, integration]
+    if: github.ref == 'refs/heads/Main' || startsWith(github.ref, 'refs/heads/arena/')
+    environment: production
+    env:
+      DEPLOY_ENV: ${{ secrets.DEPLOY_ENV }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Deploy
+        id: deploy
+        run: node scripts/deploy-studio.mjs
+      - name: Where it lives
+        id: where
+        run: |
+          URL=$(cat studio/.deployed-url 2>/dev/null | tr -d '[:space:]')
+          if [ -z "$URL" ]; then echo "::error title=Address::the deployment did not report an address"; exit 1; fi
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          echo "### AMIN CONFIG STUDIO: $URL" >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify the live service
+        env:
+          URL: ${{ steps.where.outputs.url }}
+        run: |
+          set -euo pipefail
+          echo "checking $URL"
+          code=$(curl -sS -o /tmp/health.json -w '%{http_code}' "$URL/healthz")
+          echo "healthz → $code"; cat /tmp/health.json; echo
+          [ "$code" = "200" ] || { echo "::error title=Health::the Worker is not healthy"; exit 1; }
+          grep -q '"ok":true' /tmp/health.json || { echo "::error title=Health::healthz reported a problem"; exit 1; }
+          curl -sS "$URL/api/auth/status" | tee /tmp/status.json; echo
+          grep -q 'needsSetup' /tmp/status.json || { echo "::error title=API::/api/auth/status did not answer"; exit 1; }
+          page=$(curl -sS -o /tmp/page.html -w '%{http_code}' "$URL/")
+          echo "GET / → $page"
+          [ "$page" = "200" ] || { echo "::error title=UI::the UI did not load"; exit 1; }
+          grep -q "AMIN CONFIG STUDIO" /tmp/page.html || { echo "::error title=UI::the page is not the studio"; exit 1; }
+          echo "### Live: $URL" >> "$GITHUB_STEP_SUMMARY"

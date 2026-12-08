@@ -1,3 +1,28 @@
+# AMIN CONFIG STUDIO ∞ <sub>· استودیو کانفیگ امین</sub>
+
+**Ultimate network & configuration engine — maximum engineering edition.**
+
+یک محصول جداگانه و کامل در همین مخزن، کنار پنل Zeus: ۲۸ قالب کانفیگ، مولد بصری، اعتبارسنجی واقعی، آزمایشگاه شبکه
+(DNS/سرآیند/TLS/CIDR/عیب‌یابی)، مرکز کنترل کلادفلر بدون افشای توکن، اتوماسیون کران و وبهوک، و ۷۰ تست واحد + ۴۷ بررسی
+یکپارچه که روی Worker واقعی اجرا می‌شوند.
+
+```
+Cloudflare Workers · TypeScript · Hono · D1 · KV · R2 · Workers AI · React · Vite · Tailwind · Monaco
+```
+
+| | |
+|---|---|
+| **کد** | [`studio/`](studio/) — Worker در `studio/api`، رابط در `studio/web` |
+| **راهنمای کامل** | [`studio/README.md`](studio/README.md) (معماری، API، امنیت، استقرار، محدودیت‌ها) |
+| **اجرا محلی** | `npm run studio:migrate:local && npm run studio:dev` |
+| **تست** | `npm run studio:typecheck && npm run studio:test && npm run studio:smoke` |
+| **استقرار** | Actions → **Studio** → Run workflow (Worker جدا: `amin-config-studio`) |
+
+> این استودیو Worker مستقل خودش را دارد (`amin-config-studio`) با D1/KV/R2 مستقل؛ پنل Zeus و دیتابیس آن دست‌نخورده
+> می‌ماند.
+
+---
+
 # Zeus Lite ⚡
 
 پنل کانفیگ **VLESS روی کلودفلر** + دو اپ کلاینت: **اندروید (APK)** و **ویندوز (setup.exe)**.
