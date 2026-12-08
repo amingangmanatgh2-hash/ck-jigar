@@ -1,0 +1,34 @@
+{
+  // AMIN CONFIG STUDIO — the Worker, its database, cache, bucket and the SPA it serves.
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "amin-config-studio",
+  "main": "api/src/index.ts",
+  "compatibility_date": "2026-01-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./web/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    // the API and the health probe must reach the Worker; everything else is a static file
+    "run_worker_first": ["/api/*", "/healthz"]
+  },
+  "observability": { "enabled": true },
+  "vars": {
+    "ENVIRONMENT": "production",
+    "VERSION": "1.0.0",
+    "ALLOWED_ORIGINS": ""
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "amin-studio-db",
+      // scripts/deploy-studio.mjs creates the database and writes its real id here
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "api/migrations"
+    }
+  ],
+  "kv_namespaces": [{ "binding": "CACHE", "id": "00000000000000000000000000000000" }],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "amin-studio-files" }],
+  "ai": { "binding": "AI" },
+  "triggers": { "crons": ["*/5 * * * *"] }
+}

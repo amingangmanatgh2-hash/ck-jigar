@@ -1,0 +1,51 @@
+{
+  "name": "amin-workspace",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AMIN CONFIG STUDIO (Cloudflare Workers + React) and the Zeus Lite VLESS panel",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test worker/test/*.test.mjs",
+    "dev": "node scripts/build.mjs && cd worker && wrangler dev",
+    "deploy": "node scripts/deploy.mjs",
+    "db:migrate": "cd worker && wrangler d1 migrations apply zeus-db --remote",
+    "db:create": "cd worker && wrangler d1 create zeus-db",
+    "studio:dev": "vite --config studio/web/vite.config.ts",
+    "studio:build": "vite build --config studio/web/vite.config.ts",
+    "studio:typecheck": "tsc -p studio/api/tsconfig.json --noEmit && tsc -p studio/web/tsconfig.json --noEmit",
+    "studio:test": "vitest run --config studio/vitest.config.ts",
+    "studio:deploy": "node scripts/deploy-studio.mjs",
+    "studio:migrate": "cd studio && wrangler d1 migrations apply amin-studio-db --remote --config wrangler.jsonc",
+    "studio:smoke": "node studio/scripts/smoke.mjs",
+    "studio:migrate:local": "cd studio && wrangler d1 migrations apply amin-studio-db --local --config wrangler.jsonc"
+  },
+  "devDependencies": {
+    "wrangler": "^4.162.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "tailwindcss": "^3.4.17",
+    "postcss": "^8.4.49",
+    "autoprefixer": "^10.4.20",
+    "vitest": "^2.1.8",
+    "@cloudflare/workers-types": "^5.20261123.1",
+    "@types/react": "^18.3.17",
+    "@types/react-dom": "^18.3.5"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "hono": "^4.6.14",
+    "zod": "^3.24.1",
+    "yaml": "^2.6.1",
+    "smol-toml": "^1.3.1",
+    "json5": "^2.2.3",
+    "fast-xml-parser": "^4.5.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "monaco-editor": "^0.52.2",
+    "@monaco-editor/react": "^4.6.0"
+  }
+}

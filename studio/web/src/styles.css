@@ -1,0 +1,152 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Six themes. Each one sets the same twelve variables, so every component follows without knowing which is active. */
+:root,
+[data-theme='midnight'] {
+  --bg: 8 11 20;
+  --surface: 15 20 33;
+  --line: 32 41 61;
+  --text: 226 232 240;
+  --muted: 138 152 178;
+  --accent: 34 211 238;
+  --accent2: 129 140 248;
+  --danger: 248 113 113;
+  --ok: 52 211 153;
+  --warn: 251 191 36;
+}
+
+[data-theme='amoled'] {
+  --bg: 0 0 0;
+  --surface: 8 8 10;
+  --line: 28 28 32;
+  --text: 240 240 245;
+  --muted: 130 130 140;
+  --accent: 56 189 248;
+  --accent2: 168 85 247;
+  --danger: 239 68 68;
+  --ok: 34 197 94;
+  --warn: 234 179 8;
+}
+
+[data-theme='cyberpunk'] {
+  --bg: 12 5 22;
+  --surface: 24 9 40;
+  --line: 74 20 96;
+  --text: 250 232 255;
+  --muted: 190 150 210;
+  --accent: 255 42 109;
+  --accent2: 0 240 255;
+  --danger: 255 77 77;
+  --ok: 0 255 179;
+  --warn: 255 214 10;
+}
+
+[data-theme='neon'] {
+  --bg: 3 10 12;
+  --surface: 6 20 24;
+  --line: 20 60 62;
+  --text: 226 255 250;
+  --muted: 130 190 185;
+  --accent: 57 255 20;
+  --accent2: 0 209 255;
+  --danger: 255 92 92;
+  --ok: 57 255 20;
+  --warn: 255 224 102;
+}
+
+[data-theme='graphite'] {
+  --bg: 20 20 22;
+  --surface: 30 30 33;
+  --line: 56 56 60;
+  --text: 236 236 238;
+  --muted: 160 160 165;
+  --accent: 214 214 218;
+  --accent2: 148 163 184;
+  --danger: 248 113 113;
+  --ok: 74 222 128;
+  --warn: 250 204 21;
+}
+
+[data-theme='arctic'] {
+  --bg: 244 247 251;
+  --surface: 255 255 255;
+  --line: 210 220 234;
+  --text: 17 29 46;
+  --muted: 88 104 126;
+  --accent: 12 107 197;
+  --accent2: 99 77 208;
+  --danger: 197 40 40;
+  --ok: 20 138 92;
+  --warn: 176 122 0;
+}
+
+* {
+  border-color: rgb(var(--line));
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: rgb(var(--bg));
+  color: rgb(var(--text));
+  font-feature-settings: 'ss01' on;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: rgb(var(--accent) / 0.3);
+}
+
+/* scrollbars that belong to the theme instead of the operating system */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--line)) transparent;
+}
+*::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+*::-webkit-scrollbar-thumb {
+  background: rgb(var(--line));
+  border-radius: 999px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+[dir='rtl'] .flip {
+  transform: scaleX(-1);
+}
+
+.grid-bg {
+  background-image: radial-gradient(rgb(var(--line) / 0.55) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.panel {
+  background: linear-gradient(180deg, rgb(var(--surface)) 0%, rgb(var(--surface) / 0.92) 100%);
+  border: 1px solid rgb(var(--line));
+  border-radius: 16px;
+}
+
+.sheen {
+  background-image: linear-gradient(120deg, rgb(var(--accent) / 0.18), transparent 42%, rgb(var(--accent2) / 0.16));
+}
+
+.mono {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-ligatures: none;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}
