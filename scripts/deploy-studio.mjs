@@ -108,14 +108,69 @@ const wrangler = (args, options = {}) => {
   return `${result.stdout ?? ''}${result.stderr ?? ''}`;
 };
 
+/**
+ * JSONC → JSON without touching string literals.
+ *
+ * A regex version ate everything between a glob in a string and a cron expression, so comments are dropped with a
+ * tiny scanner that knows when it is inside a string.
+ */
+function stripJsonc(text) {
+  let out = '';
+  let inString = false;
+  let inLine = false;
+  let inBlock = false;
+  for (let index = 0; index < text.length; index++) {
+    const character = text[index];
+    const next = text[index + 1];
+    if (inLine) {
+      if (character === '\n') {
+        inLine = false;
+        out += character;
+      }
+      continue;
+    }
+    if (inBlock) {
+      if (character === '*' && next === '/') {
+        inBlock = false;
+        index++;
+      }
+      continue;
+    }
+    if (inString) {
+      out += character;
+      if (character === '\\') {
+        out += text[++index] ?? '';
+      } else if (character === '"') {
+        inString = false;
+      }
+      continue;
+    }
+    if (character === '"') {
+      inString = true;
+      out += character;
+      continue;
+    }
+    if (character === '/' && next === '/') {
+      inLine = true;
+      index++;
+      continue;
+    }
+    if (character === '/' && next === '*') {
+      inBlock = true;
+      index++;
+      continue;
+    }
+    out += character;
+  }
+  return out.replace(/,(?=\s*[}\]])/g, '');
+}
+
 /** The checked-in config with the real ids filled in. Written next to it and never committed. */
 function writeConfig({ databaseId, kvId, withR2, assetDir }) {
   const source = readFileSync(`${studioDir}wrangler.jsonc`, 'utf8');
-  const withoutComments = source
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/^\s*\/\/.*$/gm, '')
-    .replace(/,(?=\s*[}\]])/g, '');
-  const config = JSON.parse(withoutComments);
+  const config = JSON.parse(stripJsonc(source));
+  if (!config.d1_databases?.[0]) throw new Error('studio/wrangler.jsonc has no d1_databases entry to fill in');
+  if (!config.assets) throw new Error('studio/wrangler.jsonc has no assets section');
   config.d1_databases[0].database_id = databaseId;
   if (config.kv_namespaces?.[0] && kvId) config.kv_namespaces[0].id = kvId;
   else delete config.kv_namespaces;
