@@ -134,6 +134,11 @@ jobs:
           grep -q '"ok":true' /tmp/health.json || { echo "::error title=Health::healthz reported a problem"; exit 1; }
           curl -sS "$URL/api/auth/status" | tee /tmp/status.json; echo
           grep -q 'needsSetup' /tmp/status.json || { echo "::error title=API::/api/auth/status did not answer"; exit 1; }
+          if grep -q '"needsSetup":true' /tmp/status.json; then
+            echo "::warning title=Claim it::open $URL and create the owner — until that happens the first visitor can claim it"
+          else
+            echo "::notice title=Owner::the studio already has an owner"
+          fi
           page=$(curl -sS -o /tmp/page.html -w '%{http_code}' "$URL/")
           echo "GET / → $page"
           [ "$page" = "200" ] || { echo "::error title=UI::the UI did not load"; exit 1; }

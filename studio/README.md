@@ -49,6 +49,10 @@ account, walks every route group, and exits non-zero on the first broken promise
 
 ## 2. Deploying
 
+**Live now:** <https://amin-config-studio.amin-ck.workers.dev> — deployed by the `Studio` workflow, which verified
+`/healthz`, `/api/auth/status` and the page after publishing. The first visit asks for the owner account; until someone
+creates it, any visitor can, so claim it immediately.
+
 The studio is its own Worker (`amin-config-studio`) with its own D1 database (`amin-studio-db`), KV namespace
 (`amin-studio-cache`) and R2 bucket (`amin-studio-files`). It never touches the Zeus panel, which keeps the name `zeus`
 and its own database.
@@ -62,13 +66,26 @@ and its own database.
    CLOUDFLARE_API_TOKEN=...
    ```
 
-   The token needs **Workers Scripts:Edit**, **D1:Edit**, **Workers KV Storage:Edit**, **Workers R2 Storage:Edit** and
-   **Account Settings:Read** (for the workers.dev subdomain).
+   Required: **Workers Scripts:Edit**, **D1:Edit**, **Account Settings:Read** (to read the workers.dev subdomain).
+   Optional but recommended: **Workers KV Storage:Edit** (the cache binding) and **Workers R2 Storage:Edit** (the file
+   bucket — the account must also have R2 enabled, otherwise the API answers `10042`).
+
+   Both optional bindings are genuinely optional: when the token cannot create them the deploy script says so once,
+   leaves them out of the generated config, and the Worker runs without them — `/api/auth/status` reports
+   `storage: {kv:false, r2:false}` and the health panel shows them as *not configured* instead of pretending. This is
+   how the current deployment runs: the shared token has D1 and Workers access but no KV, and the account has no R2.
 2. Actions → **Studio** → *Run workflow*, or push a change under `studio/` (or edit `deploy/STUDIO_REQUEST`).
 
 The workflow runs the typecheck, the unit tests, a **real integration job** (`wrangler dev` + migrations + smoke test),
 and only then deploys. The deploy step prints the live address and verifies `/healthz`, `/api/auth/status` and the page
-itself before it finishes.
+itself before it finishes, and warns loudly while the instance is still unclaimed.
+
+To run the full 47-assertion suite against the live instance (it creates a few rows in the production database):
+
+```bash
+BASE_URL=https://amin-config-studio.amin-ck.workers.dev \
+SMOKE_EMAIL=you@example.com SMOKE_PASSWORD='…' node studio/scripts/smoke.mjs
+```
 
 ### By hand
 

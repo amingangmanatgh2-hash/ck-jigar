@@ -17,6 +17,7 @@ Cloudflare Workers · TypeScript · Hono · D1 · KV · R2 · Workers AI · Reac
 | **اجرا محلی** | `npm run studio:migrate:local && npm run studio:dev` |
 | **تست** | `npm run studio:typecheck && npm run studio:test && npm run studio:smoke` |
 | **استقرار** | Actions → **Studio** → Run workflow (Worker جدا: `amin-config-studio`) |
+| **آدرس زنده** | <https://amin-config-studio.amin-ck.workers.dev> — اولین بازدید، حساب مالک را می‌سازد |
 
 > این استودیو Worker مستقل خودش را دارد (`amin-config-studio`) با D1/KV/R2 مستقل؛ پنل Zeus و دیتابیس آن دست‌نخورده
 > می‌ماند.
