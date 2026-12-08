@@ -10,8 +10,9 @@
  *
  *   CLOUDFLARE_ACCOUNT_ID=...   CLOUDFLARE_API_TOKEN=...
  *
- * The token needs Workers Scripts:Edit, D1:Edit, Workers KV Storage:Edit, Workers R2 Storage:Edit and Account Settings
- * (to read the workers.dev subdomain). Nothing secret is printed — the encrypted token key is never echoed.
+ * The token needs Workers Scripts:Edit and D1:Edit. Workers KV Storage:Edit and Workers R2 Storage:Edit add the cache
+ * and the object store; without them those bindings are left out and the Worker deploys anyway (the health panel then
+ * reports them as not configured). Nothing secret is printed — the encrypted token key is never echoed.
  *
  * The Zeus panel is never touched: this deploys a Worker called `amin-config-studio` with its own database, namespace
  * and bucket.
@@ -54,23 +55,37 @@ async function ensureDatabase(accountId) {
   return created.uuid ?? created.id;
 }
 
+/**
+ * KV is a convenience here: the Worker treats the binding as optional (it only feeds the health panel and the
+ * rate-limit cache). A token without Workers KV Storage:Edit must not block a deployment, so a refusal is a warning.
+ */
 async function ensureKv(accountId) {
-  const list = await api(`/accounts/${accountId}/storage/kv/namespaces?per_page=100`);
-  const found = (list ?? []).find((entry) => entry.title === KV_TITLE);
-  if (found) return found.id;
-  const created = await api(`/accounts/${accountId}/storage/kv/namespaces`, { method: 'POST', body: JSON.stringify({ title: KV_TITLE }) });
-  return created.id;
+  try {
+    const list = await api(`/accounts/${accountId}/storage/kv/namespaces?per_page=100`);
+    const found = (list ?? []).find((entry) => entry.title === KV_TITLE);
+    if (found) return found.id;
+    const created = await api(`/accounts/${accountId}/storage/kv/namespaces`, { method: 'POST', body: JSON.stringify({ title: KV_TITLE }) });
+    return created.id;
+  } catch (error) {
+    console.warn(`     kv unavailable (${error.message})`);
+    console.warn('     the token needs "Workers KV Storage:Edit" for this binding — deploying without KV');
+    return null;
+  }
 }
 
+/** R2 is optional in the same way: exports fall back to the database when the bucket is missing. */
 async function ensureBucket(accountId) {
-  const list = await api(`/accounts/${accountId}/r2/buckets`);
-  const found = (list?.buckets ?? []).find((entry) => entry.name === R2_BUCKET);
-  if (found) return R2_BUCKET;
-  await api(`/accounts/${accountId}/r2/buckets`, { method: 'POST', body: JSON.stringify({ name: R2_BUCKET }) }).catch((error) => {
-    console.warn(`     could not create the bucket (${error.message}); deploying without R2`);
+  try {
+    const list = await api(`/accounts/${accountId}/r2/buckets`);
+    const found = (list?.buckets ?? []).find((entry) => entry.name === R2_BUCKET);
+    if (found) return R2_BUCKET;
+    await api(`/accounts/${accountId}/r2/buckets`, { method: 'POST', body: JSON.stringify({ name: R2_BUCKET }) });
+    return R2_BUCKET;
+  } catch (error) {
+    console.warn(`     r2 unavailable (${error.message})`);
+    console.warn('     the token needs "Workers R2 Storage:Edit" for this binding — deploying without R2');
     return null;
-  });
-  return R2_BUCKET;
+  }
 }
 
 async function ensureSubdomain(accountId) {
@@ -102,7 +117,8 @@ function writeConfig({ databaseId, kvId, withR2, assetDir }) {
     .replace(/,(?=\s*[}\]])/g, '');
   const config = JSON.parse(withoutComments);
   config.d1_databases[0].database_id = databaseId;
-  if (config.kv_namespaces?.[0]) config.kv_namespaces[0].id = kvId;
+  if (config.kv_namespaces?.[0] && kvId) config.kv_namespaces[0].id = kvId;
+  else delete config.kv_namespaces;
   if (!withR2) delete config.r2_buckets;
   if (assetDir) config.assets.directory = assetDir;
   writeFileSync(`${studioDir}${GENERATED_CONFIG}`, `${JSON.stringify(config, null, 2)}\n`);
@@ -140,9 +156,9 @@ async function main() {
   const databaseId = await ensureDatabase(accountId);
   console.log(`     d1 ${DB_NAME} = ${databaseId}`);
   const kvId = await ensureKv(accountId);
-  console.log(`     kv ${KV_TITLE} = ${kvId}`);
+  console.log(`     kv ${kvId ? `${KV_TITLE} = ${kvId}` : 'skipped (no permission) — the Worker runs without it'}`);
   const bucket = await ensureBucket(accountId);
-  console.log(`     r2 ${bucket ?? 'skipped'}`);
+  console.log(`     r2 ${bucket ?? 'skipped (no permission) — the Worker runs without it'}`);
 
   console.log('2/6  writing the deployment configuration');
   const configPath = writeConfig({ databaseId, kvId, withR2: Boolean(bucket), assetDir: './web/dist' });
